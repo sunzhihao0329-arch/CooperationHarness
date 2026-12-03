@@ -16,7 +16,8 @@
                   "docs",
                   "icon.svg",
                   "README.md",
-                  "bundled-skills"
+                  "bundled-skills",
+                  "assets"
               ],
     "dsh":  {
                 "bundle":  {
