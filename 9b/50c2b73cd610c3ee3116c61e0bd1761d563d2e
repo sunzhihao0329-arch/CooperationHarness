@@ -1,0 +1,19 @@
+package.json
+  s_d84902c3b4c461::t_d0b6dc58cfb44c 19-20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.12",
+  "base_commit_sha": "9b50c2b73cd610c3ee3116c61e0bd1761d563d2e",
+  "prompts": {},
+  "sessions": {
+    "s_d84902c3b4c461": {
+      "agent_id": {
+        "tool": "deepseek-harness",
+        "id": "session-776309be-f780-4f5e-a381-8b1027181bcb",
+        "model": "volcengine/deepseek-v4.1-flash"
+      },
+      "human_author": "sunzhihao0329-arch <sunzhihao21@h-partners.com>"
+    }
+  }
+}
