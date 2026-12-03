@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Cooperation Harness knowledge sync",
+    "description": "Sync a private GitCode knowledge base into the local skill folder, capture reusable knowledge during conversations, upload it to your own contributor branch each night, and search entries on demand. The model decides whether a document is worth keeping; when it refuses a manual upload it explains why so you can decide.",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Cooperation Harness 知识同步",
+    "description": "把私有 GitCode 知识库同步到本机技能目录，在对话中自动沉淀可复用知识，每晚上传到你自己的贡献分支，并支持按需检索。上传前由模型判断内容是否值得保留；手动上传被拒绝时可查看理由再决定。",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -1,0 +1,32 @@
+{
+    "name":  "cooperation-harness-sync",
+    "version":  "0.5.3",
+    "type":  "module",
+    "description":  "Cooperation Harness knowledge sync for DSH: pull the private GitCode knowledge base into the skill folder, capture reusable knowledge during conversations, upload it to your own contributor branch, search entries on demand, and install bundled skills such as oh-codecheck.",
+    "exports":  {
+                    ".":  "./index.js",
+                    "./locale/*.json":  "./locale/*.json",
+                    "./icon":  "./icon.svg"
+                },
+    "files":  [
+                  "index.js",
+                  "cordis.patch.yml",
+                  "src",
+                  "locale/*.json",
+                  "docs",
+                  "icon.svg",
+                  "README.md",
+                  "bundled-skills"
+              ],
+    "dsh":  {
+                "bundle":  {
+                               "patch":  "./cordis.patch.yml"
+                           }
+            },
+    "license":  "MIT",
+    "repository":  {
+                       "type":  "git",
+                       "url":  "git+https://github.com/sunzhihao0329-arch/CooperationHarness.git"
+                   },
+    "homepage":  "https://github.com/sunzhihao0329-arch/CooperationHarness"
+}
