@@ -1,0 +1,79 @@
+README.md
+  s_d84902c3b4c461::t_6f65de076c776f 1-321
+bundled-skills/oh-codecheck/SKILL.md
+  s_d84902c3b4c461::t_5380b3627aa31d 1-293
+bundled-skills/oh-codecheck/references/portability.md
+  s_d84902c3b4c461::t_0ac187eb9e06b5 1-103
+bundled-skills/oh-codecheck/references/report-template.md
+  s_d84902c3b4c461::t_9d93409af56d23 1-111
+bundled-skills/oh-codecheck/references/review-schema.md
+  s_d84902c3b4c461::t_cd0759cd86175e 1-89
+bundled-skills/oh-codecheck/references/ruleset-format.md
+  s_d84902c3b4c461::t_5379bb0eafd48e 1-170
+bundled-skills/oh-codecheck/scripts/checks.py
+  s_d84902c3b4c461::t_9d944df94ec6bc 1-1300
+bundled-skills/oh-codecheck/scripts/codecheck.py
+  s_d84902c3b4c461::t_f13c69f48dcfd4 1-370
+bundled-skills/oh-codecheck/scripts/doctor.py
+  s_d84902c3b4c461::t_a32a33c77d3893 1-190
+bundled-skills/oh-codecheck/scripts/report.py
+  s_d84902c3b4c461::t_43bade0012a206 1-249
+bundled-skills/oh-codecheck/scripts/report_xlsx.py
+  s_d84902c3b4c461::t_1b6adb2790989d 1-365
+bundled-skills/oh-codecheck/scripts/ruleset.py
+  s_d84902c3b4c461::t_1c8a05724bc5e3 1-618
+cordis.patch.yml
+  s_d84902c3b4c461::t_628dcdb985ba8e 1-5
+docs/DETAIL.md
+  s_d84902c3b4c461::t_41c2084e5ae61e 1-99
+docs/使用说明.md
+  s_d84902c3b4c461::t_265afa05b0ef2f 1-221
+icon.svg
+  s_d84902c3b4c461::t_4cfbf442beba48 1-9
+index.js
+  s_d84902c3b4c461::t_95182bc8c51655 1-1028
+locale/en.json
+  s_d84902c3b4c461::t_735efad132cc98 1-7
+locale/zh.json
+  s_d84902c3b4c461::t_dafd5489274197 1-7
+package.json
+  s_d84902c3b4c461::t_03dbd177b7ef97 1-32
+src/bundled.js
+  s_d84902c3b4c461::t_37283df972cb86 1-84
+src/dedupe.js
+  s_d84902c3b4c461::t_04d008096cbcaa 1-105
+src/flush.js
+  s_d84902c3b4c461::t_3365834e1914f6 1-359
+src/knowledge.js
+  s_d84902c3b4c461::t_43888c98e5fb45 1-360
+src/publish.js
+  s_d84902c3b4c461::t_9ab2c93b9098aa 1-620
+src/rank.js
+  s_d84902c3b4c461::t_db84b8608c732d 1-240
+src/setup.js
+  s_d84902c3b4c461::t_29b38a96f550a0 1-208
+src/stage.js
+  s_d84902c3b4c461::t_42497caa35d8ca 1-179
+src/sync.js
+  s_d84902c3b4c461::t_79f04006440560 1-431
+src/transport.js
+  s_d84902c3b4c461::t_44dcd04bce1e21 1-162
+src/usage.js
+  s_d84902c3b4c461::t_84e2e6abef52fb 1-110
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.12",
+  "base_commit_sha": "d0996a0c3cc73fee9b0f6ea1c0413f1afc88e495",
+  "prompts": {},
+  "sessions": {
+    "s_d84902c3b4c461": {
+      "agent_id": {
+        "tool": "deepseek-harness",
+        "id": "session-776309be-f780-4f5e-a381-8b1027181bcb",
+        "model": "volcengine/deepseek-v4.1-flash"
+      },
+      "human_author": "sunzhihao0329-arch <sunzhihao21@h-partners.com>"
+    }
+  }
+}
