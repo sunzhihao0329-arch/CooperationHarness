@@ -136,6 +136,29 @@ export function isWeakDescription(value) {
   return false
 }
 
+
+/** One field of every index record, keyed by repository path. */
+export async function loadIndexField(indexPath, field) {
+  const values = new Map()
+  try {
+    const text = await readFile(indexPath, 'utf8')
+    for (const line of text.split(/\r?\n/)) {
+      if (!line.trim()) continue
+      try {
+        const record = JSON.parse(line)
+        if (record && typeof record.path === 'string' && typeof record[field] === 'string') {
+          values.set(record.path, record[field])
+        }
+      } catch {
+        // One bad line must not discard the rest of the index.
+      }
+    }
+  } catch {
+    return values
+  }
+  return values
+}
+
 /** Load index titles keyed by repository path. Missing or unreadable index yields an empty map. */
 export async function loadIndexTitles(indexPath) {
   const titles = new Map()
@@ -230,7 +253,10 @@ export function validateBranchName(branch) {
  * Returns a structured report; never throws for ordinary failures.
  */
 export async function pullKnowledge(options) {
-  const { repoUrl, branch = 'master', targetRoot, sources, cacheDir, dryRun = false, manifestPath } = options
+  const { repoUrl, branch = 'master', targetRoot, sources, cacheDir, dryRun = false, manifestPath,
+    // Statuses whose documents stay out of the skill folder. See the note at the skip.
+    excludeStatuses = ['historical'] } = options
+  const skipStatuses = new Set((Array.isArray(excludeStatuses) ? excludeStatuses : []).map(String))
   // The branch name reaches `git fetch origin <branch>`. A value starting with "-"
   // would be parsed as an option rather than a refspec — with the SSH transport that
   // includes --upload-pack, which runs a command on the remote. Validate before any
@@ -308,6 +334,7 @@ export async function pullKnowledge(options) {
   // frontmatter written at capture time. An older repository has no index; the
   // frontmatter is used then, so this stays backward compatible.
   const indexTitles = await loadIndexTitles(join(cacheDir, '.agent', 'knowledge', 'index.jsonl'))
+  const indexStatus = await loadIndexField(join(cacheDir, '.agent', 'knowledge', 'index.jsonl'), 'status')
   if (indexTitles.size > 0) {
     report.steps.push({ step: 'index', ok: true, titles: indexTitles.size })
   }
@@ -378,6 +405,15 @@ export async function pullKnowledge(options) {
     // an English slug. Prefer the index title whenever the frontmatter is weak.
     const repoPath = file.source + '/' + file.rel
     const indexTitle = indexTitles.get(repoPath) || null
+    // A historical entry is a fixed point-in-time snapshot: a test report, a status
+    // page. It answers "what did this look like then", which a reader reaches by
+    // searching rather than by browsing the catalogue. Leaving it out of the skill
+    // folder keeps the catalogue for things that describe the present, and the
+    // document stays reachable through the repository.
+    if (skipStatuses.has(indexStatus.get(repoPath) || '')) {
+      report.skipped.push({ from: repoPath, reason: 'status ' + indexStatus.get(repoPath) + ' excluded' })
+      continue
+    }
     const description = indexTitle || deriveDescription(text)
     const content = withFrontmatter(text, name, description, { replaceWeak: Boolean(indexTitle) })
     const dir = join(targetRoot, name)
