@@ -1,0 +1,19 @@
+UPDATE-PROBE.md
+  s_d84902c3b4c461::t_f5c1464540a105 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.12",
+  "base_commit_sha": "46a0a9a166fb554eb690cf1a0ac78f42d7cd04d7",
+  "prompts": {},
+  "sessions": {
+    "s_d84902c3b4c461": {
+      "agent_id": {
+        "tool": "deepseek-harness",
+        "id": "session-776309be-f780-4f5e-a381-8b1027181bcb",
+        "model": "volcengine/deepseek-v4.1-flash"
+      },
+      "human_author": "Daniel_s <m@m>"
+    }
+  }
+}
