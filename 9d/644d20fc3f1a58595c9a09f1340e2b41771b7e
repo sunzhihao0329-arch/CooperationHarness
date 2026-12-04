@@ -1,0 +1,25 @@
+index.js
+  s_d84902c3b4c461::t_73eea692cb3c6e 35,38-47,153-214,292-295,349-354,1082-1130,1133,1135-1155,1168-1169
+package.json
+  s_d84902c3b4c461::t_7ecd366cb7632f 2-33
+src/embedding.js
+  s_d84902c3b4c461::t_eb37d9d1cc41c3 1-222
+src/sync.js
+  s_d84902c3b4c461::t_d99fa4f8571de3 139-161,256-259,337,408-416
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.12",
+  "base_commit_sha": "9d644d20fc3f1a58595c9a09f1340e2b41771b7e",
+  "prompts": {},
+  "sessions": {
+    "s_d84902c3b4c461": {
+      "agent_id": {
+        "tool": "deepseek-harness",
+        "id": "session-776309be-f780-4f5e-a381-8b1027181bcb",
+        "model": "volcengine/deepseek-v4.1-flash"
+      },
+      "human_author": "sunzhihao0329-arch <sunzhihao21@h-partners.com>"
+    }
+  }
+}
