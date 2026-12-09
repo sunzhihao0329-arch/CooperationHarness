@@ -23,6 +23,8 @@ import {
 } from './src/knowledge.js'
 import { pullKnowledge } from './src/sync.js'
 import { publishKnowledge } from './src/publish.js'
+import { acquireLock, lockPathFor } from './src/lock.js'
+import { recoveryAdvice } from './src/errors.js'
 import { installBundledSkills, packageRoot } from './src/bundled.js'
 import { DEFAULT_REVIEW_DAYS, DESCRIPTION_TARGET_CHARS, freshnessOf, stampVerified, catalogUsage, confineToRoot, descriptionProblems } from './src/knowledge.js'
 import { recordUsage } from './src/usage.js'
@@ -288,6 +290,9 @@ export function apply(ctx, config) {
       ? resolve(config.cacheDir.trim())
       : join(resolveKnowledgeRoot(undefined), '..', 'cooperation-harness-cache')
   const syncManifestPath = join(dirname(cacheDir), 'sync-manifest.json')
+  // Per-run working directory for the pull: backups left by an interrupted
+  // replacement live here, beside the manifest they belong to.
+  const syncRunDir = join(dirname(cacheDir), 'sync-runs')
   const usageCounterPath = join(dirname(cacheDir), 'usage.json')
   // Embedding vectors are a local cache beside usage.json, never inside the knowledge
   // repository: they are large, model-specific, and worthless to anyone who chose a
@@ -329,6 +334,42 @@ export function apply(ctx, config) {
           type: 'boolean',
           description: 'Report what would be written without touching the skill folder.',
         },
+        // Both switches below change what happens to files on disk beyond a normal
+        // sync, so they must be explicit and their descriptions must say so. They are
+        // declared here on purpose: `additionalProperties: false` would otherwise
+        // strip them, and the advice given when a pull refuses would then point at an
+        // argument the schema does not accept.
+        overwrite_with_backup: {
+          type: 'boolean',
+          description:
+            'Destructive, and only after the user has confirmed they want it. Default false: if a locally ' +
+            'installed skill directory no longer matches what was recorded when it was pulled (a file was ' +
+            'added, changed or removed), the pull refuses and writes nothing. Setting this true replaces ' +
+            'those directories anyway, keeping a complete backup of the current contents first. Use it only ' +
+            'when the user says the local edits can be replaced. The backup is KEPT after a successful ' +
+            'pull, holds the local content from before the replacement, and is listed in the result under ' +
+            'persistentBackups with its absolute path; this tool never deletes it and there is no switch ' +
+            'to make it, so tell the user to delete that directory by hand once they no longer need it. ' +
+            'An entry that does not exist locally has nothing to back up and is reinstalled without one.',
+        },
+        record_baseline: {
+          type: 'boolean',
+          description:
+            'One-time migration step that writes the sync record, not skills. Use it only when the user has ' +
+            'confirmed that the current skill directories are the state they want as the baseline — for ' +
+            'example after upgrading from a version that did not record directory contents. It changes no ' +
+            'skill file: it records what each installed directory contains right now, then asks you to run ' +
+            'the pull once more to actually sync. Without it, such a manifest makes every pull stop.',
+        },
+        discard_backup: {
+          type: 'boolean',
+          description:
+            'Destructive, and only after the user has confirmed they do not need the previous contents. If ' +
+            'an earlier replacement was interrupted, a backup directory holding the skill directories as ' +
+            'they were before it is left in place and every pull stops until it is dealt with. Setting this ' +
+            'true deletes that leftover backup directory and everything in it, then the pull continues. ' +
+            'It is never set automatically, so an unattended run always stops instead.',
+        },
       },
       additionalProperties: false,
     },
@@ -337,19 +378,68 @@ export function apply(ctx, config) {
       render: (_args, value) => [{ type: 'text', text: value }],
     },
     async execute(args) {
-      const result = await pullKnowledge({
-        repoUrl: (await repoUrlNow()).url,
-        branch: typeof args.branch === 'string' && args.branch.trim() !== '' ? args.branch.trim() : 'master',
-        targetRoot: root,
-        sources,
-        cacheDir,
-        manifestPath: syncManifestPath,
-        dryRun: args.dry_run === true,
+      // The pull replaces directories, so it takes the lock for the skill root and
+      // the manifest — the two resources it changes.
+      const lockPath = lockPathFor(root)
+      const acquired = await acquireLock(lockPath, {
+        owner: { purpose: 'knowledge_pull' },
+        // B1: the lock must never be able to delete any of these, whatever happens to
+        // the lock-path derivation.
+        resource: root,
+        protectedResources: [syncManifestPath, cacheDir, syncRunDir],
       })
+      if (!acquired.ok) {
+        return jsonText({
+          action: 'knowledge_pull',
+          ok: false,
+          status: 'refused',
+          errorCode: acquired.code,
+          error: acquired.message,
+          lockPath: acquired.details?.lockPath || lockPath,
+          recoveryRequired: acquired.recoveryRequired,
+          advice: recoveryAdvice(acquired.code, acquired.details || {}),
+        })
+      }
+      let result
+      try {
+        result = await pullKnowledge({
+          repoUrl: (await repoUrlNow()).url,
+          branch: typeof args.branch === 'string' && args.branch.trim() !== '' ? args.branch.trim() : 'master',
+          targetRoot: root,
+          sources,
+          cacheDir,
+          manifestPath: syncManifestPath,
+          runDir: syncRunDir,
+          dryRun: args.dry_run === true,
+          onBaselineChange: args.overwrite_with_backup === true ? 'overwrite-with-backup' : 'fail',
+          recordBaseline: args.record_baseline === true,
+          discardBackup: args.discard_backup === true,
+        })
+      } finally {
+        const released = await acquired.handle.release()
+        if (!released.released) {
+          if (!result) result = { action: 'knowledge_pull', ok: false, status: 'failed' }
+          result.ok = false
+          result.status = result.status === 'refused' ? 'refused' : 'partial'
+          result.lockReleaseFailed = true
+          // B1': a lock that now belongs to another run is NOT deleted. This run still
+          // cannot claim to have released anything, so it is `released:false` — but the
+          // state needs no repair and the advice must say so instead of sending a person
+          // to delete a lock that is legitimately held.
+          result.errorCode = result.errorCode || (released.code === 'lock_release_skip_not_owner'
+            ? 'lock_release_skip_not_owner'
+            : 'lock_release_failed')
+          result.lockPath = released.lockPath || lockPath
+          result.lockReleaseError = released.error || null
+          if (released.lockState) result.lockState = released.lockState
+          if (released.holder) result.lockHolder = released.holder
+          result.advice = recoveryAdvice(result.errorCode)
+        }
+      }
       // Rebuild the embedding index after a successful pull, when one is configured.
       // Doing it here rather than on the first query keeps searches fast and makes the
       // cost visible in the pull report instead of hiding it inside a search call.
-      if (!args.dry_run && result.error === null && config?.embedding?.enabled === true) {
+      if (!args.dry_run && result.ok === true && config?.embedding?.enabled === true) {
         result.embedding = await rebuildEmbeddingIndex(root, embeddingRoot, config.embedding)
       }
       return jsonText(result)
@@ -596,8 +686,21 @@ export function apply(ctx, config) {
         // A dry run must exercise the same scoring the upload does, otherwise a user
         // validating the nightly setup learns nothing about what will pass the floor.
         const staged = await import('./src/stage.js')
-        const { autoScore, toSkillDocument, FLUSH_UPLOAD_SCORE } = await import('./src/flush.js')
-        const entries = await staged.listStaged(stagingRoot)
+        const { autoScore, toSkillDocument, FLUSH_UPLOAD_SCORE, quarantinePathFor } = await import('./src/flush.js')
+        const listed = await staged.listStaged(stagingRoot)
+        if (!listed.ok) {
+          return jsonText({
+            action: 'knowledge_flush',
+            dryRun: true,
+            ok: false,
+            status: 'error',
+            errorCode: 'staging_read_failed',
+            error: 'cannot read the staging area: ' + listed.error,
+            stagingReadPath: listed.path,
+            advice: recoveryAdvice('staging_read_failed'),
+          })
+        }
+        const entries = listed.entries
         const preview = entries.map((entry) => {
           const draft = toSkillDocument(entry, null, contributor)
           const scored = autoScore(draft.content, { name: draft.name })
@@ -618,6 +721,7 @@ export function apply(ctx, config) {
           stagedCount: entries.length,
           wouldUploadCount: preview.filter((p) => p.wouldUpload).length,
           entries: preview,
+          quarantinePath: quarantinePathFor(stagingRoot),
         })
       }
       const result = await flushStaged({

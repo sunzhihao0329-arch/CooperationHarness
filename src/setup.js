@@ -8,8 +8,75 @@
 
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
+import { mkdir, readdir, rm } from 'node:fs/promises'
+import { join } from 'node:path'
 
 const GIT_TIMEOUT_MS = 120000
+
+/**
+ * A private temporary clone used for read-only inspection.
+ *
+ * Setup used to `git clone` into the shared publish cache and `fetch --prune` into
+ * it. That made a diagnostics tool rewrite a directory other runs depend on, and a
+ * failed setup could leave the shared clone on a detached or half-fetched state.
+ * A throwaway clone gives the same answers and touches nothing else.
+ */
+async function withTemporaryClone(cacheDir, repoUrl, fn) {
+  const tempRoot = join(String(cacheDir), 'setup-runs')
+  const runDir = join(tempRoot, 'setup-' + process.pid + '-' + Date.now())
+  try {
+    await mkdir(tempRoot, { recursive: true })
+    const clone = await git(['clone', '--quiet', '--no-single-branch', repoUrl, runDir], undefined)
+    if (!clone.ok) {
+      return { ok: false, error: 'cannot clone for inspection: ' + (clone.stderr.trim() || 'exit ' + clone.code) }
+    }
+    const fetched = await git(
+      ['fetch', '--quiet', '--prune', 'origin', '+refs/heads/*:refs/remotes/origin/*'],
+      runDir,
+    )
+    if (!fetched.ok) {
+      return { ok: false, error: 'branch refresh failed: ' + (fetched.stderr.trim() || 'exit ' + fetched.code) }
+    }
+    return await fn(runDir)
+  } finally {
+    // A clone that `git` has only just finished with can still be held open by Windows
+    // for a moment, and the first `rm` fails with EBUSY/EPERM. A single attempt therefore
+    // leaves the temporary clone behind intermittently; the removal is retried, bounded,
+    // rather than ignored.
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      try {
+        await rm(runDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 })
+        if (!existsSync(runDir)) break
+      } catch {
+        // retried below
+      }
+      await new Promise((done) => setTimeout(done, 50 * (attempt + 1)))
+    }
+  }
+}
+
+/** Report the shared cache's state without changing it. */
+async function describeSharedCache(cacheDir) {
+  if (!existsSync(cacheDir)) {
+    return { path: cacheDir, exists: false, detail: 'no shared cache on this machine; setup does not create one' }
+  }
+  let names = []
+  try {
+    names = await readdir(cacheDir)
+  } catch (error) {
+    return { path: cacheDir, exists: true, detail: 'cannot read: ' + String(error.message || error) }
+  }
+  const isRepo = names.includes('.git')
+  return {
+    path: cacheDir,
+    exists: true,
+    isClone: isRepo,
+    entries: names.slice(0, 20),
+    detail: isRepo
+      ? 'a shared clone exists here; setup only reads that fact and never resets, cleans or checks it out'
+      : 'no shared clone here; setup leaves this directory alone',
+  }
+}
 
 function git(args, cwd) {
   return new Promise((resolvePromise) => {
@@ -103,37 +170,35 @@ export async function setupReport(options) {
     return report
   }
 
-  // 2. Ensure a working clone so branch contents can be inspected.
-  let repoDir = cacheDir
-  if (!existsSync(repoDir + '/.git')) {
-    const clone = await git(['clone', '--quiet', repoUrl, repoDir], undefined)
-    if (!clone.ok) {
-      report.error = 'cannot clone for inspection: ' + (clone.stderr.trim() || 'exit ' + clone.code)
-      return report
+  // 2. Inspect through a private temporary clone. Nothing is written to the shared
+  // cache; whether one exists is only reported.
+  report.checks.sharedCache = await describeSharedCache(cacheDir)
+
+  const inspected = await withTemporaryClone(cacheDir, repoUrl, async (repoDir) => {
+    report.checks.branchListFetched = { ok: true, detail: 'branches refreshed in a temporary clone' }
+
+    // 3. Does the contributor branch already exist?
+    const exists = await git(['rev-parse', '--verify', '--quiet', 'refs/remotes/origin/' + branch], repoDir)
+    const branchExists = exists.ok
+    report.checks.branch = {
+      name: branch,
+      exists: branchExists,
+      detail: branchExists
+        ? 'branch already exists; new documents will be added to it'
+        : 'branch does not exist yet; the first upload creates it',
     }
-  }
-  const fetched = await git(
-    ['fetch', '--quiet', '--prune', 'origin', '+refs/heads/*:refs/remotes/origin/*'],
-    repoDir,
-  )
-  report.checks.branchListFetched = {
-    ok: fetched.ok,
-    detail: fetched.ok ? 'branches refreshed' : fetched.stderr.trim(),
-  }
+    const knowledge = branchExists ? await branchKnowledge(repoDir, branch) : null
+    return { branchExists, knowledge }
+  })
 
-  // 3. Does the contributor branch already exist?
-  const exists = await git(['rev-parse', '--verify', '--quiet', 'refs/remotes/origin/' + branch], repoDir)
-  const branchExists = exists.ok
-  report.checks.branch = {
-    name: branch,
-    exists: branchExists,
-    detail: branchExists
-      ? 'branch already exists; new documents will be added to it'
-      : 'branch does not exist yet; the first upload creates it',
+  if (!inspected.ok) {
+    report.error = inspected.error
+    report.checks.branchListFetched = { ok: false, detail: inspected.error }
+    return report
   }
+  const { branchExists, knowledge } = inspected
 
-  if (branchExists) {
-    const knowledge = await branchKnowledge(repoDir, branch)
+  if (branchExists && knowledge) {
     report.checks.branchKnowledge = knowledge
     // A document on the branch that this machine has never synced is knowledge the
     // model has not seen, so it may already cover what the user is about to add.
