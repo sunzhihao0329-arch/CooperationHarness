@@ -1,6 +1,6 @@
 {
   "name": "cooperation-harness-sync",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "type": "module",
   "description": "Cooperation Harness knowledge sync for DSH: pull the private GitCode knowledge base into the skill folder, capture reusable knowledge during conversations, upload it to your own contributor branch, search entries on demand, and install bundled skills such as oh-codecheck.",
   "exports": {
